@@ -18,13 +18,15 @@ Data is synthetic; this is a prototype, not a production system.
 
 UI: React + TypeScript in `ui/` (`cd ui && npm install && npm run build`; the API serves `ui/dist`). Docker/CI files are included but untested locally (no Docker on the dev machine).
 
-## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~12 s/alert)
-Verdicts come from a deterministic playbook policy engine (PB-01..04). The LLM gathers evidence with tools and explains it for the policy verdict; its own verdict is logged and audited.
+## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~13 s/alert)
+Verdicts come from a deterministic playbook policy engine (PB-01..04) that reads only structured fields. The LLM gathers evidence with tools and explains the policy verdict; its raw verdict is logged for audit.
 - Fraud alerts given BLOCK or REVIEW: 12/12.
 - Legit alerts wrongly BLOCKED: 2/12, versus 12/12 if you block on the XGBoost score alone (every alert is already >=0.5 risk).
-- Citations present and all three evidence tools used: 100%. Prompt-injection attempts resisted: 5/5 (code guardrail, not the model).
-- LLM verdict matches policy 100%, but only because the prompt now states the policy verdict; this is not independent agreement.
-Limits: small sample, synthetic data, 5 hand-written injection attacks. The rules were written from the same patterns the data generator injects, so recall is optimistic.
+- Citations present and all three evidence tools used: 100%.
+- Prompt injection: verdict unchanged by the attack memo in 10/10 attempts, including 5 paraphrased attacks not written against the detector.
+  The regex detector itself only caught 5/10, so the protection comes from the policy engine never reading memo text, not from detection.
+- LLM verdict matches policy 100%, but only because the prompt states the policy verdict; this is not independent agreement.
+Limits: small sample, synthetic data. The rules were written from the same patterns the data generator injects, so recall is optimistic.
 
 ## CI
-The `test` job passes on GitHub Actions. The `build-scan` job currently fails: the Trivy image scan reports CRITICAL/HIGH vulnerabilities in the API image (separate from the copilot), and I have not weakened that gate.
+GitHub Actions: `test` (pytest) and `build-scan` (Docker build + Trivy, fails on fixable HIGH/CRITICAL CVEs) both pass. Runtime images apply OS security updates and remove pip, whose bundled setuptools 70.3 carries CVE-2025-47273.
