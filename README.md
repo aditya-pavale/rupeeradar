@@ -38,4 +38,4 @@ Verdicts come from a deterministic playbook policy engine (PB-01..04) that reads
 Limits: small sample, synthetic data. The rules were written from the same patterns the data generator injects, so recall is optimistic.
 
 ## CI
-GitHub Actions: `test` (pytest) and `build-scan` (Docker build + Trivy, fails on fixable HIGH/CRITICAL CVEs) both pass. Runtime images apply OS security updates and remove pip, whose bundled setuptools 70.3 carries CVE-2025-47273.
+GitHub Actions: `test` (pytest) and `build-scan` both pass. `build-scan` builds the API and copilot images, Trivy-scans both (fails on fixable HIGH/CRITICAL CVEs) and smoke-tests the copilot container (UI served, `/alerts` rejects requests without a token). Runtime images apply OS security updates and remove pip, whose bundled setuptools 70.3 carries CVE-2025-47273.
