@@ -21,7 +21,7 @@ jobs:
         with: { python-version: "3.13", cache: pip }
       - run: pip install -r requirements-api.txt pandas pyarrow && mkdir -p data && python ml/gen_data.py 100000 && python ml/train.py
       - run: docker build -f services/api/Dockerfile -t rupeeradar-api:${{ github.sha }} .
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.33.1
         with: { image-ref: "rupeeradar-api:${{ github.sha }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true }
   deploy:
     needs: build-scan
