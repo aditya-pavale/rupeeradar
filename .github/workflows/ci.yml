@@ -29,4 +29,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: echo "Deploy step: terraform apply in infra/ (requires AWS credentials in repo secrets)"
+      - run: |
+          echo "terraform apply in infra/ (needs AWS credentials in repo secrets)"
