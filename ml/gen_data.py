@@ -1,4 +1,5 @@
 """Synthetic UPI transactions with injected scam patterns (no real user data)."""
+import os
 import sys
 import numpy as np
 import pandas as pd
@@ -44,5 +45,6 @@ def generate(n_users=2000, n_txn=200_000, fraud_rate=0.02, seed=7) -> pd.DataFra
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 200_000
     out = sys.argv[2] if len(sys.argv) > 2 else "data/transactions.parquet"
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     generate(n_txn=n).to_parquet(out)
     print(f"wrote {n} rows -> {out}")
