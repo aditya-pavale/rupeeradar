@@ -12,7 +12,7 @@ RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
  && pip install --no-cache-dir -r requirements.txt \
  && pip uninstall -y setuptools pip && useradd -r -u 10001 app
 COPY ml ./ml
-COPY data ./data
+RUN mkdir -p data && python ml/gen_data.py  # deterministic synthetic data (seed 7); data/ is not in the build context
 COPY services ./services
 COPY --from=ui /ui/dist ./ui/dist
 ENV OLLAMA_URL=http://host.docker.internal:11434 DATABASE_URL=sqlite:////tmp/rupeeradar.db FEEDBACK_LOG=/tmp/copilot_feedback.jsonl

@@ -23,6 +23,16 @@ jobs:
       - run: docker build -f services/api/Dockerfile -t rupeeradar-api:${{ github.sha }} .
       - uses: aquasecurity/trivy-action@v0.33.1
         with: { image-ref: "rupeeradar-api:${{ github.sha }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, version: "v0.77.0" }
+      - run: docker build -t rupeeradar-copilot:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@v0.33.1
+        with: { image-ref: "rupeeradar-copilot:${{ github.sha }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, version: "v0.77.0" }
+      - name: Copilot image smoke test
+        run: |
+          docker run -d --name cp -p 8080:8000 -e JWT_SECRET=ci-secret-ci-secret-ci-secret-ci rupeeradar-copilot:${{ github.sha }}
+          for i in $(seq 1 30); do curl -sf localhost:8080/ >/dev/null && break; sleep 2; done
+          curl -sf localhost:8080/ | grep -q "Fraud Copilot"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/alerts)" = "401"
+          docker logs cp | tail -5
   deploy:
     needs: build-scan
     if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY == 'true'

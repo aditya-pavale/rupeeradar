@@ -2,3 +2,5 @@
 data
 *.db
 .git
+ui/node_modules
+ui/dist
