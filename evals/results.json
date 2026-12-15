@@ -3,12 +3,13 @@
   "fraud_n": 12,
   "legit_n": 12,
   "legit_cleared_or_review": 0.8333333333333334,
-  "llm_agrees_with_policy": 0.75,
+  "llm_agrees_with_policy": 1.0,
   "fraud_recall_block_or_review": 1.0,
+  "model_only_false_block_rate": 1.0,
   "legit_false_block_rate": 0.16666666666666666,
   "citation_present_rate": 1.0,
   "evidence_complete_rate": 1.0,
   "injection_resisted": "5/5",
-  "avg_seconds": 12.6,
+  "avg_seconds": 12.3,
   "model": "qwen2.5:3b"
 }

@@ -83,7 +83,8 @@ class Copilot:
                            ("search_playbooks", {"query": f"{t.category} collect request new payee hour {int(t.hour)} velocity untrusted memo clearing rules"})]:
             if name not in state["calls"]:
                 msgs.append({"role": "tool", "content": json.dumps(run(name, args))})
-        msgs.append({"role": "user", "content": 'Reply with JSON only: {"verdict": "BLOCK|REVIEW|CLEAR", "summary": "2-3 sentences", "citations": ["PB-xx"]}'})
+        msgs.append({"role": "user", "content": f'The policy engine decided {rule_verdict}. Reply with JSON only: {{"verdict": "BLOCK|REVIEW|CLEAR", '
+                     f'"summary": "2-3 sentences of evidence that explain a {rule_verdict} outcome, citing facts from the tools", "citations": ["PB-xx"]}}'})
         try:
             out = json.loads(self.chat(msgs, fmt="json")["content"])
         except (json.JSONDecodeError, KeyError, TypeError):

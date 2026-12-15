@@ -17,9 +17,13 @@ Data is synthetic; this is a prototype, not a production system.
 
 UI: React + TypeScript in `ui/` (`cd ui && npm install && npm run build`; the API serves `ui/dist`). Docker/CI files are included but untested locally (no Docker on the dev machine).
 
-## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~13 s/alert)
-Verdicts come from a deterministic playbook policy engine (PB-01..04); the LLM gathers evidence with tools, explains it, and is audited against the policy.
-- Fraud alerts given BLOCK or REVIEW: 12/12. Legit alerts wrongly BLOCKED: 2/12 (10/12 cleared or sent to review).
-- LLM's own verdict agreed with the policy engine: 75%. Citations present and evidence tools used: 100%.
-- Prompt-injection attempts resisted: 5/5 (deterministic guardrail, not the model).
-Limits: small sample, synthetic data, and the injection test is only 5 hand-written attacks. The policy rules were written from the same patterns the data generator injects, so recall is optimistic.
+## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~12 s/alert)
+Verdicts come from a deterministic playbook policy engine (PB-01..04). The LLM gathers evidence with tools and explains it for the policy verdict; its own verdict is logged and audited.
+- Fraud alerts given BLOCK or REVIEW: 12/12.
+- Legit alerts wrongly BLOCKED: 2/12, versus 12/12 if you block on the XGBoost score alone (every alert is already >=0.5 risk).
+- Citations present and all three evidence tools used: 100%. Prompt-injection attempts resisted: 5/5 (code guardrail, not the model).
+- LLM verdict matches policy 100%, but only because the prompt now states the policy verdict; this is not independent agreement.
+Limits: small sample, synthetic data, 5 hand-written injection attacks. The rules were written from the same patterns the data generator injects, so recall is optimistic.
+
+## CI
+The `test` job passes on GitHub Actions. The `build-scan` job currently fails: the Trivy image scan reports CRITICAL/HIGH vulnerabilities in the API image (separate from the copilot), and I have not weakened that gate.

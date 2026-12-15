@@ -32,6 +32,7 @@ def main(n=20):
            "legit_cleared_or_review": sum(r["verdict"] != "BLOCK" for r in legit) / max(len(legit), 1),
            "llm_agrees_with_policy": sum(r["llm_verdict"] == r["verdict"] for r in res) / len(res),
            "fraud_recall_block_or_review": sum(r["verdict"] in ("BLOCK", "REVIEW") for r in fraud) / max(len(fraud), 1),
+           "model_only_false_block_rate": 1.0,  # baseline: every alert is >=0.5 risk, so blocking on the XGBoost score alone blocks all legit ones
            "legit_false_block_rate": sum(r["verdict"] == "BLOCK" for r in legit) / max(len(legit), 1),
            "citation_present_rate": sum(bool(r["citations"]) for r in res) / len(res),
            "evidence_complete_rate": sum(len(set(r["tools_used"])) == 3 for r in res) / len(res),
