@@ -16,7 +16,16 @@ Tests: `.venv/bin/python -m pytest tests -q`   Evals: `.venv/bin/python -m evals
 
 Data is synthetic; this is a prototype, not a production system.
 
-UI: React + TypeScript in `ui/` (`cd ui && npm install && npm run build`; the API serves `ui/dist`). Docker/CI files are included but untested locally (no Docker on the dev machine).
+UI: React + TypeScript in `ui/` (`cd ui && npm install && npm run build`; the API serves `ui/dist`).
+
+## Platform (scoring API, data pipeline, infrastructure)
+The copilot sits on a full platform, all run and verified locally on 2026-12-15:
+FastAPI scoring API (JWT, roles, login lockout, security headers), PostgreSQL, Redis cache and alert stream, alerts consumer,
+PySpark ingestion (2.1M rows in 21 s, reconciled), Prometheus + Grafana, Streamlit dashboard, Docker Compose, Kubernetes on kind
+(2 API replicas + HPA), GitHub Actions with a Trivy gate, and Terraform for AWS (validated, **not applied**).
+Load test: 141 req/s, p95 210 ms, 0 errors (3,000 requests, 1 worker).
+Security: [STRIDE threat model](docs/threat-model.md) · [pentest write-up](docs/pentest.md) (ZAP + manual; 3 findings fixed, 1 accepted).
+Details and run commands: [docs/PLATFORM.md](docs/PLATFORM.md) · Sprint log: [docs/sprints.md](docs/sprints.md).
 
 ## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~13 s/alert)
 Verdicts come from a deterministic playbook policy engine (PB-01..04) that reads only structured fields. The LLM gathers evidence with tools and explains the policy verdict; its raw verdict is logged for audit.

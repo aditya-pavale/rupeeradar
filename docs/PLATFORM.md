@@ -19,6 +19,7 @@ flowchart LR
 | API load test (3,000 `/score` calls, concurrency 20, 1 uvicorn worker, Compose) | 141 req/s · p50 144 ms · p95 210 ms · p99 250 ms · 0 errors |
 | Tests | 6 API tests (auth, RBAC, validation, lockout, headers) |
 | Pentest | ZAP: 118 passes, 2 warnings, both fixed; 1 manual finding fixed; 1 accepted (see `docs/pentest.md`) |
+| Container scan | Trivy: no fixable HIGH/CRITICAL CVEs in the API image (OS upgrades applied, pip removed from runtime) |
 
 ## Run it
 ```
