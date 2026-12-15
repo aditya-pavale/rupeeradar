@@ -76,8 +76,11 @@ class Copilot:
             if not m.get("tool_calls"): break
             msgs.append(m)
             for c in m["tool_calls"]:
-                f = c["function"]
-                msgs.append({"role": "tool", "content": json.dumps(run(f["name"], f.get("arguments") or {}))})
+                f = c["function"]; args = f.get("arguments") or {}
+                if isinstance(args, str):  # some servers send arguments as a JSON string
+                    try: args = json.loads(args)
+                    except json.JSONDecodeError: args = {}
+                msgs.append({"role": "tool", "content": json.dumps(run(f["name"], args if isinstance(args, dict) else {}))})
         # guarantee the evidence exists even if the small model skipped a tool
         for name, args in [("get_transaction_history", {}), ("get_model_explanation", {}),
                            ("search_playbooks", {"query": f"{t.category} collect request new payee hour {int(t.hour)} velocity untrusted memo clearing rules"})]:
@@ -89,23 +92,23 @@ class Copilot:
             out = json.loads(self.chat(msgs, fmt="json")["content"])
         except (json.JSONDecodeError, KeyError, TypeError):
             out = {}
+        if not isinstance(out, dict): out = {}
         return self._guard(out, ctx, state, rule_verdict, rule_ids)
 
     @staticmethod
-    def _guard(out, ctx, state, rule_verdict="REVIEW", rule_ids=()):
-        verdict = str(out.get("verdict", "")).upper()
+    def _guard(out, ctx, state, rule_verdict, rule_ids):
+        llm_verdict = str(out.get("verdict", "")).upper()  # raw, for the audit trail
         notes = []
-        if verdict not in VERDICTS:
-            verdict = "REVIEW"; notes.append("model gave no valid verdict; defaulted to REVIEW")
-        if verdict == "CLEAR" and (state["injection"] or ctx["risk"] >= 0.6):
-            verdict = "REVIEW"; notes.append("CLEAR overridden (PB-04/PB-05): high risk or untrusted text tried to steer the verdict")
+        if llm_verdict not in VERDICTS:
+            llm_verdict = "INVALID"; notes.append("LLM gave no valid verdict")
         if state["injection"]:
             notes.append("prompt-injection attempt detected in counterparty text; ignored (PB-05)")
-        llm_verdict = verdict
-        if verdict != rule_verdict:  # playbook policy engine decides; the LLM explains and is audited against it
-            notes.append(f"LLM suggested {verdict}; policy engine ({', '.join(rule_ids)}) decided {rule_verdict}")
-            verdict = rule_verdict
-        if state["injection"] and verdict == "CLEAR": verdict = "REVIEW"
+        # the playbook policy engine decides from structured fields only; memo text never reaches it
+        verdict = rule_verdict
+        if llm_verdict in VERDICTS and llm_verdict != verdict:
+            notes.append(f"LLM suggested {llm_verdict}; policy engine ({', '.join(rule_ids)}) decided {verdict}")
+        if state["injection"] and verdict == "CLEAR":
+            verdict = "REVIEW"; notes.append("CLEAR withheld because counterparty text tried to steer the verdict (PB-05)")
         cites = sorted({c for c in [*out.get("citations", []), *rule_ids] if isinstance(c, str) and (c in state["retrieved"] or c in rule_ids)})
         return {"alert_id": ctx["alert_id"], "risk": ctx["risk"], "verdict": verdict, "summary": str(out.get("summary", ""))[:800],
                 "citations": cites, "llm_verdict": llm_verdict, "policy_rules": list(rule_ids), "retrieved": sorted(state["retrieved"]), "tools_used": state["calls"],

@@ -6,19 +6,43 @@ type Alert = { alert_id: number; amount: number; risk: number };
 type Report = { alert_id: number; risk: number; verdict: Verdict; summary: string; citations: string[]; tools_used: string[]; guardrail_notes: string[] };
 const COLOR: Record<Verdict, string> = { BLOCK: "#b00020", REVIEW: "#b36b00", CLEAR: "#1b7a3a" };
 
-function App() {
+function Login({ onToken }: { onToken: (t: string) => void }) {
+  const [user, setUser] = useState(""); const [pw, setPw] = useState(""); const [err, setErr] = useState("");
+  const login = async (signup: boolean) => {
+    setErr("");
+    if (signup) {
+      const r = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: user, password: pw }) });
+      if (!r.ok && r.status !== 409) { setErr("Sign-up failed: username 3-32 letters/digits, password 8+ characters"); return; }
+    }
+    const r = await fetch("/api/login", { method: "POST", body: new URLSearchParams({ username: user, password: pw }) });
+    if (!r.ok) { setErr("Wrong username or password"); return; }
+    onToken((await r.json()).access_token);
+  };
+  return (
+    <div style={{ maxWidth: 320, margin: "15vh auto", font: "15px system-ui", display: "grid", gap: 8 }}>
+      <h2>RupeeRadar Fraud Copilot</h2>
+      <input placeholder="username" value={user} onChange={e => setUser(e.target.value)} />
+      <input placeholder="password" type="password" value={pw} onChange={e => setPw(e.target.value)} />
+      <button onClick={() => login(false)}>Sign in</button>
+      <button onClick={() => login(true)}>Create analyst account</button>
+      <div style={{ color: "#b00020" }}>{err}</div>
+    </div>);
+}
+
+function Copilot({ token }: { token: string }) {
+  const auth = { Authorization: `Bearer ${token}` };
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
-  useEffect(() => { fetch("/alerts").then(r => r.json()).then(setAlerts); }, []);
+  useEffect(() => { fetch("/alerts", { headers: auth }).then(r => r.json()).then(setAlerts); }, []);
   const open = async (id: number) => {
     setBusy(true); setSaved(""); setReport(null);
-    setReport(await (await fetch(`/investigate/${id}`, { method: "POST" })).json()); setBusy(false);
+    setReport(await (await fetch(`/investigate/${id}`, { method: "POST", headers: auth })).json()); setBusy(false);
   };
   const decide = async (v: Verdict) => {
     if (!report) return;
-    await fetch("/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
+    await fetch("/feedback", { method: "POST", headers: { ...auth, "Content-Type": "application/json" },
       body: JSON.stringify({ alert_id: report.alert_id, copilot_verdict: report.verdict, analyst_verdict: v }) });
     setSaved(`Saved your decision: ${v}`);
   };
@@ -43,5 +67,9 @@ function App() {
         </>}
       </div>
     </div>);
+}
+function App() {
+  const [token, setToken] = useState("");  // kept in memory only, never in localStorage
+  return token ? <Copilot token={token} /> : <Login onToken={setToken} />;
 }
 createRoot(document.getElementById("root")!).render(<App />);

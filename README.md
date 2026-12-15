@@ -6,11 +6,12 @@ An LLM copilot on top of the RupeeRadar fraud model. When the XGBoost model flag
 cites fraud playbooks (RAG), and drafts a BLOCK / REVIEW / CLEAR recommendation. **A human analyst always makes the final call.**
 
 - Tools: `get_transaction_history`, `get_model_explanation` (XGBoost per-feature contributions), `search_playbooks` (embeddings via Ollama, TF-IDF fallback)
-- Guardrails: counterparty text (memo) is sanitised and labelled untrusted; injection attempts are detected and can never produce CLEAR;
-  invalid verdicts default to REVIEW; citations not retrieved are dropped.
+- Guardrails: the verdict comes from a deterministic playbook policy engine that reads only structured fields, so memo text cannot change it;
+  memos are sanitised and labelled untrusted; detected injection attempts withhold CLEAR; the LLM's raw verdict is kept for audit; citations not retrieved are dropped.
+- Auth: analysts sign in through the core API (mounted at `/api`); every copilot endpoint requires its JWT, and feedback records the analyst id.
 - Local and free: Ollama (`qwen2.5:3b`, `nomic-embed-text`). No API keys.
 
-Run: `ollama serve` then `JWT_SECRET=x .venv/bin/uvicorn services.copilot.app:app` and open http://127.0.0.1:8000/
+Run: `ollama serve`, then `JWT_SECRET=<32+ random chars> .venv/bin/uvicorn services.copilot.app:app` and open http://127.0.0.1:8000/ (create an analyst account on the sign-in screen).
 Tests: `.venv/bin/python -m pytest tests -q`   Evals: `.venv/bin/python -m evals.run_eval 20` (writes evals/results.json)
 
 Data is synthetic; this is a prototype, not a production system.
