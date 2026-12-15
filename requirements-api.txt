@@ -1,0 +1,15 @@
+fastapi==0.168.1
+uvicorn[standard]==0.57.0
+pandas==3.1.2
+scikit-learn==1.10.0
+xgboost==3.4.1
+joblib==1.6.0
+pyjwt==2.15.1
+passlib[bcrypt]==1.9.6
+bcrypt<5
+sqlalchemy==2.1.10
+psycopg2-binary==2.9.13
+redis==8.2.1
+prometheus-client==0.26.0
+python-multipart==0.0.34
+pydantic==2.14.4

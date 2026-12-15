@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>RupeeRadar Fraud Copilot</title>
+<style>body{font:15px system-ui;margin:0;display:grid;grid-template-columns:320px 1fr;height:100vh}
+#l{overflow:auto;border-right:1px solid #ddd}#l div{padding:10px 14px;border-bottom:1px solid #eee;cursor:pointer}#l div:hover{background:#f3f3f3}
+#r{padding:24px;overflow:auto}.v{font-size:28px;font-weight:700}.BLOCK{color:#b00020}.REVIEW{color:#b36b00}.CLEAR{color:#1b7a3a}
+.n{background:#fff4e5;padding:8px 12px;border-radius:6px;margin:6px 0}button{padding:8px 14px;margin-right:6px;cursor:pointer}</style>
+<div id=l></div><div id=r>Select an alert to investigate.</div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+fetch('/alerts').then(r=>r.json()).then(a=>{$('l').innerHTML=a.map(x=>`<div onclick=go(${x.alert_id})><b>#${x.alert_id}</b> ₹${x.amount.toFixed(0)} · risk ${x.risk}</div>`).join('')});
+async function go(id){$('r').innerHTML='Investigating #'+id+' …';
+ const d=await (await fetch('/investigate/'+id,{method:'POST'})).json();
+ $('r').innerHTML=`<h2>Alert #${d.alert_id} · model risk ${d.risk}</h2><div class="v ${d.verdict}">${d.verdict}</div>
+ <p>${esc(d.summary)}</p><p><b>Citations:</b> ${d.citations.map(esc).join(', ')||'none'} · <b>Tools:</b> ${d.tools_used.map(esc).join(', ')}</p>
+ ${d.guardrail_notes.map(n=>`<div class=n>${esc(n)}</div>`).join('')}
+ <p>Your decision (the copilot only recommends):</p>${['BLOCK','REVIEW','CLEAR'].map(v=>`<button onclick="fb(${id},'${d.verdict}','${v}')">${v}</button>`).join('')}`}
+async function fb(id,c,a){await fetch('/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alert_id:id,copilot_verdict:c,analyst_verdict:a})});alert('Saved: '+a)}
+</script>

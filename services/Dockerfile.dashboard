@@ -1,0 +1,6 @@
+FROM python:3.13-slim
+RUN pip install --no-cache-dir streamlit pandas pyarrow && useradd -r -u 10001 app
+COPY services/dashboard.py /app/dashboard.py
+USER 10001
+EXPOSE 8501
+CMD ["streamlit", "run", "/app/dashboard.py", "--server.port=8501", "--server.address=0.0.0.0"]

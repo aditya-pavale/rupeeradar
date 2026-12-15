@@ -1,0 +1,32 @@
+name: ci
+on: { push: { branches: [main] }, pull_request: {} }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements-api.txt pytest httpx pandas pyarrow
+      - run: python ml/gen_data.py 100000 && python ml/train.py
+      - run: python -m pytest -q
+      - name: Dependency audit
+        run: pip install pip-audit && pip-audit -r requirements-api.txt || true
+  build-scan:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -r requirements-api.txt pandas pyarrow && python ml/gen_data.py 100000 && python ml/train.py
+      - run: docker build -f services/api/Dockerfile -t rupeeradar-api:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "rupeeradar-api:${{ github.sha }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true }
+  deploy:
+    needs: build-scan
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Deploy step: terraform apply in infra/ (requires AWS credentials in repo secrets)"
