@@ -1,5 +1,7 @@
 # RupeeRadar Fraud Copilot
 
+![demo](docs/demo.gif)
+
 An LLM copilot on top of the RupeeRadar fraud model. When the XGBoost model flags a UPI transaction, the copilot investigates with tools,
 cites fraud playbooks (RAG), and drafts a BLOCK / REVIEW / CLEAR recommendation. **A human analyst always makes the final call.**
 
