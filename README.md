@@ -11,6 +11,14 @@ cites fraud playbooks (RAG), and drafts a BLOCK / REVIEW / CLEAR recommendation.
 - Auth: analysts sign in through the core API (mounted at `/api`); every copilot endpoint requires its JWT, and feedback records the analyst id.
 - Local and free: Ollama (`qwen2.5:3b`, `nomic-embed-text`). No API keys.
 
+## Quick start (fresh clone)
+```bash
+git clone https://github.com/aditya-pavale/rupeeradar.git && cd rupeeradar
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+mkdir -p data && .venv/bin/python ml/gen_data.py && .venv/bin/python ml/train.py   # synthetic data (seed 7) + model
+(cd ui && npm install && npm run build)                                              # React UI
+ollama pull qwen2.5:3b && ollama pull nomic-embed-text                               # local LLM (https://ollama.com)
+```
 Run: `ollama serve`, then `JWT_SECRET=<32+ random chars> .venv/bin/uvicorn services.copilot.app:app` and open http://127.0.0.1:8000/ (create an analyst account on the sign-in screen).
 Tests: `.venv/bin/python -m pytest tests -q`   Evals: `.venv/bin/python -m evals.run_eval 20` (writes evals/results.json)
 
