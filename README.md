@@ -35,6 +35,15 @@ Load test: 141 req/s, p95 210 ms, 0 errors (3,000 requests, 1 worker).
 Security: [STRIDE threat model](docs/threat-model.md) · [pentest write-up](docs/pentest.md) (ZAP + manual; 3 findings fixed, 1 accepted).
 Details and run commands: [docs/PLATFORM.md](docs/PLATFORM.md) · Sprint log: [docs/sprints.md](docs/sprints.md).
 
+### Screenshots (captured from the running stack on 2026-12-15)
+| Grafana: live throughput and p95 latency | Streamlit dashboard over the Spark aggregates |
+|---|---|
+| ![Grafana](docs/screenshots/grafana.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+| **Kubernetes (kind) + Kafka: scam flagged, alert consumed** | **API (OpenAPI docs)** |
+| ![Kubernetes and Kafka](docs/screenshots/k8s-kafka.png) | ![API docs](docs/screenshots/api-docs.png) |
+
+The Grafana traffic is the load test, which sends only scam transactions, so only the `flagged="1"` series rises.
+
 ## Eval results (qwen2.5:3b, 24 alerts: 12 fraud + 12 legit, ~13 s/alert)
 Verdicts come from a deterministic playbook policy engine (PB-01..04) that reads only structured fields. The LLM gathers evidence with tools and explains the policy verdict; its raw verdict is logged for audit.
 - Fraud alerts given BLOCK or REVIEW: 12/12.
