@@ -42,3 +42,25 @@ def test_login_lockout_and_headers():
     assert codes[:5] == [401] * 5 and codes[5:] == [429, 429]
     r = c.get("/healthz")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["cross-origin-resource-policy"] == "same-origin"
+
+
+def test_flagged_txn_is_published_to_kafka():
+    from services.api import main
+    sent = []
+    class FakeProducer:
+        def send(self, topic, value): sent.append((topic, value))
+    main.alerts.producer = FakeProducer()
+    try:
+        h = auth("dave")
+        c.post("/score", json=SCAM, headers=h); c.post("/score", json=NORMAL, headers=h)
+    finally:
+        main.alerts.producer = None
+    assert len(sent) == 1 and sent[0][0] == "alerts" and sent[0][1]["risk"] > 0.5
+
+
+def test_scorer_and_throttle_units():
+    from services.api.core import FraudScorer, LoginThrottle
+    s = FraudScorer("ml/model.joblib", 0.5)
+    assert s.score(SCAM)[1] is True and s.score(NORMAL)[1] is False
+    t = LoginThrottle(max_fails=2)
+    t.register_failure("k"); assert not t.locked("k"); t.register_failure("k"); assert t.locked("k")

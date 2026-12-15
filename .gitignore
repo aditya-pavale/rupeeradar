@@ -12,3 +12,6 @@ data/
 infra/.terraform/
 *.tfstate*
 bench/spark.log
+mlflow.db
+mlruns/
+mlartifacts/

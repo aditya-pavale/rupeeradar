@@ -1,13 +1,19 @@
-"""Alerts service: consumes the Redis 'alerts' stream and logs/stores high-risk transactions."""
-import os, time
-import redis
+"""Alerts service: consumes the Kafka 'alerts' topic and logs high-risk transactions."""
+import json, os, time
+from kafka import KafkaConsumer
+from kafka.errors import KafkaError
 
-r = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379"), decode_responses=True, socket_timeout=30)
-last = "$"
+for attempt in range(60):  # Kafka can take a while to boot
+    try:
+        consumer = KafkaConsumer("alerts", bootstrap_servers=os.environ.get("KAFKA_BOOTSTRAP", "localhost:9092"),
+                                 group_id="alerts", auto_offset_reset="earliest",
+                                 value_deserializer=lambda b: json.loads(b))
+        break
+    except KafkaError:
+        time.sleep(2)
+else:
+    raise SystemExit("Kafka not reachable")
 print("alerts consumer started", flush=True)
-while True:
-    for _, msgs in r.xread({"alerts": last}, block=5000, count=50) or []:
-        for mid, f in msgs:
-            last = mid
-            print(f"ALERT user={f['user']} amount={f['amount']} risk={f['risk']}", flush=True)
-            r.incr("alerts:count")
+for msg in consumer:
+    e = msg.value
+    print(f"ALERT user={e['user']} amount={e['amount']} risk={e['risk']} offset={msg.offset}", flush=True)

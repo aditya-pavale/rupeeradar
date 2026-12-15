@@ -20,7 +20,7 @@ UI: React + TypeScript in `ui/` (`cd ui && npm install && npm run build`; the AP
 
 ## Platform (scoring API, data pipeline, infrastructure)
 The copilot sits on a full platform, all run and verified locally on 2026-12-15:
-FastAPI scoring API (JWT, roles, login lockout, security headers), PostgreSQL, Redis cache and alert stream, alerts consumer,
+FastAPI scoring API (JWT, roles, login lockout, security headers), PostgreSQL, Redis cache, Kafka alert topic + consumer, MLflow experiment tracking,
 PySpark ingestion (2.1M rows in 21 s, reconciled), Prometheus + Grafana, Streamlit dashboard, Docker Compose, Kubernetes on kind
 (2 API replicas + HPA), GitHub Actions with a Trivy gate, and Terraform for AWS (validated, **not applied**).
 Load test: 141 req/s, p95 210 ms, 0 errors (3,000 requests, 1 worker).

@@ -1,9 +1,7 @@
-import json, os, time
+import os, time
 from datetime import datetime, timedelta, timezone
 
 import jwt
-import joblib
-import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, OAuth2PasswordRequestForm
 from passlib.hash import bcrypt
@@ -14,14 +12,13 @@ from sqlalchemy.orm import DeclarativeBase, Session
 
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
-from ml.train import prep  # noqa: E402
+from services.api.core import AlertPublisher, FraudScorer, LoginThrottle, RecentCache  # noqa: E402
 
 SECRET = os.environ.get("JWT_SECRET")
 if not SECRET:
     raise RuntimeError("JWT_SECRET must be set")
 ALGO, TTL_MIN = "HS256", 30
-THRESHOLD = float(os.environ.get("FRAUD_THRESHOLD", "0.5"))
-MODEL = joblib.load(os.environ.get("MODEL_PATH", "ml/model.joblib"))
+scorer = FraudScorer(os.environ.get("MODEL_PATH", "ml/model.joblib"), float(os.environ.get("FRAUD_THRESHOLD", "0.5")))
 engine = create_engine(os.environ.get("DATABASE_URL", "sqlite:///rupeeradar.db"))
 
 try:
@@ -29,6 +26,8 @@ try:
     R = redis.Redis.from_url(os.environ["REDIS_URL"], decode_responses=True) if os.environ.get("REDIS_URL") else None
 except ImportError:
     R = None
+throttle, cache = LoginThrottle(R), RecentCache(R)
+alerts = AlertPublisher(os.environ.get("KAFKA_BOOTSTRAP"))
 
 
 class Base(DeclarativeBase): pass
@@ -64,24 +63,6 @@ LATENCY = Histogram("rr_score_seconds", "Scoring latency")
 app = FastAPI(title="RupeeRadar API")
 app.mount("/metrics", make_asgi_app())
 bearer = HTTPBearer()
-
-MAX_FAILS, LOCK_SECONDS = 5, 900
-_fails: dict[str, tuple[int, float]] = {}  # fallback when Redis is not configured
-
-
-def _fail_count(key: str) -> int:
-    if R:
-        return int(R.get(f"fail:{key}") or 0)
-    n, until = _fails.get(key, (0, 0))
-    return n if until > time.time() else 0
-
-
-def _register_fail(key: str):
-    if R:
-        R.incr(f"fail:{key}"); R.expire(f"fail:{key}", LOCK_SECONDS)
-    else:
-        _fails[key] = (_fail_count(key) + 1, time.time() + LOCK_SECONDS)
-
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -141,12 +122,12 @@ def signup(s: Signup):
 @app.post("/login")
 def login(request: Request, f: OAuth2PasswordRequestForm = Depends()):
     key = f"{f.username}:{request.client.host if request.client else '?'}"
-    if _fail_count(key) >= MAX_FAILS:
+    if throttle.locked(key):
         raise HTTPException(429, "too many failed attempts, try again later")
     with Session(engine) as db:
         u = db.scalar(select(User).where(User.username == f.username))
         if not u or not bcrypt.verify(f.password, u.pw_hash):
-            _register_fail(key)
+            throttle.register_failure(key)
             raise HTTPException(401, "bad credentials")  # same message for both cases
         return {"access_token": token_for(u), "token_type": "bearer"}
 
@@ -154,23 +135,21 @@ def login(request: Request, f: OAuth2PasswordRequestForm = Depends()):
 @app.post("/score")
 def score(t: Txn, c: dict = Depends(current)):
     t0 = time.perf_counter()
-    risk = float(MODEL.predict_proba(prep(pd.DataFrame([t.model_dump()])))[:, 1][0])
-    flagged = int(risk >= THRESHOLD)
+    risk, is_flagged = scorer.score(t.model_dump())
+    flagged = int(is_flagged)
     with Session(engine) as db:
         db.add(Scored(user_id=int(c["sub"]), amount=t.amount, risk=risk, flagged=flagged, at=datetime.now(timezone.utc))); db.commit()
-    if R:
-        key = f"recent:{c['sub']}"
-        R.lpush(key, json.dumps({"amount": t.amount, "risk": round(risk, 4), "flagged": flagged})); R.ltrim(key, 0, 49); R.expire(key, 3600)
-        if flagged:
-            R.xadd("alerts", {"user": c["sub"], "amount": t.amount, "risk": round(risk, 4)}, maxlen=10000)
+    cache.push(c["sub"], {"amount": t.amount, "risk": round(risk, 4), "flagged": flagged})
+    if flagged:
+        alerts.publish({"user": c["sub"], "amount": t.amount, "risk": round(risk, 4)})
     SCORES.labels(str(flagged)).inc(); LATENCY.observe(time.perf_counter() - t0)
     return {"risk": round(risk, 4), "flagged": bool(flagged)}
 
 
 @app.get("/recent")
 def recent(c: dict = Depends(current)):
-    if R and (rows := R.lrange(f"recent:{c['sub']}", 0, 19)):
-        return {"source": "cache", "items": [json.loads(r) for r in rows]}
+    if items := cache.get(c["sub"]):
+        return {"source": "cache", "items": items}
     with Session(engine) as db:
         rows = db.scalars(select(Scored).where(Scored.user_id == int(c["sub"])).order_by(Scored.id.desc()).limit(20)).all()
     return {"source": "db", "items": [{"amount": r.amount, "risk": round(r.risk, 4), "flagged": r.flagged} for r in rows]}
